@@ -94,6 +94,15 @@ data connection drops until the modem has registered with the new profile.
 - The eSIM is read when the app finds the modem, when the SIM state changes
   and on **Refresh now**, not at every poll.
 - Profiles cannot be downloaded, renamed or deleted here.
+- An eSIM stores a notification for the profile's operator at each switch.
+  The modem does not send these, so the app does: about when the SIM is
+  ready again, it reads them from the eSIM, sends each over HTTPS from the
+  Mac to the server named in the profile (SM-DP+), and removes the ones the
+  server confirmed. Notifications left from earlier switches go out with
+  them. What could not be sent is tried again a few times, is shown at the
+  bottom of the submenu, and stays on the eSIM for the next switch.
+- A notification contains the EID and the ICCID of the profile. The server
+  must have a certificate that macOS trusts or one under a GSMA eSIM root.
 
 After a switch the modem reads the new profile by itself within a few
 seconds, without a restart. Until then the menu shows "SIM: switching
@@ -135,6 +144,24 @@ Switch to the profile with this ICCID, without a confirmation:
 
 ```bash
 swift run -c release QuectelMenu --esim-enable 8932042000000199885F
+```
+
+The notifications waiting on the eSIM:
+
+```bash
+swift run -c release QuectelMenu --esim-notifications
+```
+
+Send them to their servers and remove the confirmed ones:
+
+```bash
+swift run -c release QuectelMenu --esim-notifications-send
+```
+
+Remove them without sending:
+
+```bash
+swift run -c release QuectelMenu --esim-notifications-remove
 ```
 
 ## Debug window
@@ -201,7 +228,8 @@ swift test
 ## Files
 
 - `Sources/ModemKit`: AT parsing, AT channel, status model, SMS (`SMS.swift`),
-  eSIM profiles (`ESIM.swift`), serial and USB transports, the port monitor
+  eSIM profiles (`ESIM.swift`) and notifications
+  (`ESIMNotifications.swift`, `ESIMRoots.swift`), serial and USB transports, the port monitor
   and the command list of the debug window.
 - `Sources/QuectelMenu`: the menu bar app; `Messages.swift` is the SMS window.
 - `Sources/QuectelDebug/main.swift`: the debug window.

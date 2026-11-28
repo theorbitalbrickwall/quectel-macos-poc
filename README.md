@@ -63,10 +63,11 @@ Hardware means one EC25-EUX on an M1 Max with macOS 27.
 | Item | Without hardware | On hardware |
 | --- | --- | --- |
 | `qmi-userspace` | 28 tests against a simulated modem | `info` and `connect` work. Not tested: speed, long sessions |
-| `modem-gui`: `ModemKit` | 73 unit tests | |
+| `modem-gui`: `ModemKit` | 89 unit tests | |
 | `modem-gui`: menu bar app | Compiles | Works, through the driver and over direct USB |
 | `modem-gui`: SMS | Unit-tested against a fake modem | Works |
 | `modem-gui`: eSIM profiles (needs an eUICC as the SIM) | Unit-tested against a fake modem, parser fuzzed | Works, through the driver and over direct USB |
+| `modem-gui`: eSIM notifications after a switch | Unit-tested against a fake modem and eSIM, parser fuzzed. Not tested: a real SM-DP+ | Not tested |
 | `modem-gui`: `QuectelDebug` | Monitor and command list are unit-tested | Works |
 | `modem-gui`: installable apps | Apps and disk image build in CI | Work, signed and notarised. Not tested: a download on another Mac |
 | `quectel_at.py`, serial port | 7 tests against a fake modem | Works through the driver's ports |
@@ -134,13 +135,22 @@ Projects the code follows:
   message layouts and the connect sequence used by `qmi-userspace`. Facts
   only; no code was taken.
 - Quectel's AT command manuals for the EC2x series: every AT command used
-  here. The eSIM commands (`AT+QESIM`) and their error codes are from
+  here, including the logical channel commands (`AT+CCHO`, `AT+CGLA`,
+  `AT+CCHC`). The eSIM commands (`AT+QESIM`) and their error codes are from
   Quectel's EC2x&EG2x&EG9x&EM05 Series eSIM LPA Application Note V1.0. The
   debug window is modelled on Quectel's QNavigator tool for Windows.
 - The GSMA specification
   [SGP.22](https://www.gsma.com/solutions-and-impact/technologies/esim/gsma_resources/sgp-22-v3-0/)
   (RSP Technical Specification, V3.0): what enabling an eSIM profile does to
-  the profile in use, and the meaning of the eSIM error codes.
+  the profile in use, and the meaning of the eSIM error codes; the pending
+  notifications, the commands to the ISD-R that list, read and remove them,
+  and the HTTPS request that sends one to its SM-DP+.
+- [pySim](https://osmocom.org/projects/pysim/wiki): the application
+  identifier of the ISD-R.
+- The osmocom
+  [eUICC and eSIM Developer Manual](https://euicc-manual.osmocom.org/docs/pki/ci/):
+  the two GSMA root certificates that an SM-DP+ certificate may be issued
+  under.
 - The 3GPP specifications
   [TS 23.040](https://www.3gpp.org/dynareport/23040.htm) and
   [TS 23.038](https://www.3gpp.org/dynareport/23038.htm) (as ETSI TS 123 040
