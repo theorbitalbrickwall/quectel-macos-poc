@@ -206,6 +206,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Worker queue only.
     private var notifyAfter: Date? = Date()
     private var notifyRounds = 0
+    /// Notifications are on their way to the servers. Worker queue only.
+    private var notifying = false
     /// Notifications that could not be sent, for the eSIM menu.
     private var notificationNote: (title: String, detail: String)?
     /// Until when a SIM error is the expected effect of a profile switch.
@@ -316,7 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.esimRetries = 0
                 }
             }
-            if let due = self.notifyAfter, Date() >= due, self.esimLoaded, self.esimKnown,
+            if let due = self.notifyAfter, Date() >= due, !self.notifying, self.esimLoaded, self.esimKnown,
                status.sim == "READY" {
                 try self.collectNotifications(modem)
             }
@@ -345,15 +347,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// offline, or online through this modem, which is still registering):
     /// soon for the first tries, then every ten minutes. Worker queue only.
     private func collectNotifications(_ modem: Modem) throws {
-        notifyAfter = nil
         notifyRounds += 1
         let soon = notifyRounds < 6
+        // Stays when anything below fails, also when the modem is unplugged
+        // in the middle: then this runs again once the modem is back.
+        notifyAfter = Date().addingTimeInterval(soon ? 10 : 600)
         let pending: [ESIMNotification]
         do {
             pending = try modem.esimNotifications(withPayload: true)
         } catch ModemError.rejected(let reason) {
             // The eSIM may still be restarting after the switch.
-            notifyAfter = Date().addingTimeInterval(soon ? 10 : 600)
             if !soon {
                 DispatchQueue.main.async {
                     self.notificationNote = ("eSIM notifications could not be read", reason)
@@ -362,16 +365,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        guard !pending.isEmpty else {
+            notifyAfter = nil
+            DispatchQueue.main.async {
+                self.notificationNote = nil
+                self.rebuildMenu()
+            }
+            return
+        }
+        notifying = true
         DispatchQueue.global(qos: .utility).async {
             let outcome = ESIMNotifier.send(pending)
             self.perform({ modem in
+                self.notifyAfter = Date().addingTimeInterval(soon ? 60 : 600)
                 do {
                     try modem.removeESIMNotifications(outcome.sent.map { $0.sequenceNumber })
+                    if outcome.failed.isEmpty { self.notifyAfter = nil }
                 } catch ModemError.rejected(_) {
                     // They stay pending and are sent again the next time.
                 }
-                if !outcome.failed.isEmpty { self.notifyAfter = Date().addingTimeInterval(soon ? 60 : 600) }
             }) { _ in
+                self.worker.async { self.notifying = false }
                 let count = outcome.failed.count
                 self.notificationNote = count == 0 ? nil : (
                     "\(count) eSIM notification\(count == 1 ? "" : "s") not sent",
