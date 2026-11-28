@@ -98,9 +98,11 @@ data connection drops until the modem has registered with the new profile.
   The modem does not send these, so the app does: about when the SIM is
   ready again, it reads them from the eSIM, sends each over HTTPS from the
   Mac to the server named in the profile (SM-DP+), and removes the ones the
-  server confirmed. Notifications left from earlier switches go out with
-  them. What could not be sent is tried again a few times, is shown at the
-  bottom of the submenu, and stays on the eSIM for the next switch.
+  server confirmed. It also does this when it starts, so notifications left
+  from earlier switches go out too. What could not be sent, for example
+  because the Mac is offline, stays on the eSIM, is shown at the bottom of
+  the submenu, and is tried again: after a minute at first, then every ten
+  minutes.
 - A notification contains the EID and the ICCID of the profile. The server
   must have a certificate that macOS trusts or one under a GSMA eSIM root.
 

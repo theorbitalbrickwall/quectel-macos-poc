@@ -201,9 +201,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Worker queue only.
     private var esimKnown = false
     private var esimRetries = 0
-    /// When to send the eSIM's notifications, and how often it was tried
-    /// since the last switch. Worker queue only.
-    private var notifyAfter: Date?
+    /// When to send the eSIM's notifications next (first when the app has
+    /// found the eSIM), and how often it was tried since the last switch.
+    /// Worker queue only.
+    private var notifyAfter: Date? = Date()
     private var notifyRounds = 0
     /// Notifications that could not be sent, for the eSIM menu.
     private var notificationNote: (title: String, detail: String)?
@@ -340,20 +341,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Read the eSIM's pending notifications, send them off the worker queue
     /// and come back to remove the ones their server confirmed. Tried again
-    /// later when the eSIM is busy or a server cannot be reached, up to six
-    /// times per switch. Worker queue only.
+    /// when the eSIM is busy or a server cannot be reached (the Mac may be
+    /// offline, or online through this modem, which is still registering):
+    /// soon for the first tries, then every ten minutes. Worker queue only.
     private func collectNotifications(_ modem: Modem) throws {
         notifyAfter = nil
         notifyRounds += 1
-        let again = notifyRounds < 6
+        let soon = notifyRounds < 6
         let pending: [ESIMNotification]
         do {
             pending = try modem.esimNotifications(withPayload: true)
         } catch ModemError.rejected(let reason) {
             // The eSIM may still be restarting after the switch.
-            if again {
-                notifyAfter = Date().addingTimeInterval(10)
-            } else {
+            notifyAfter = Date().addingTimeInterval(soon ? 10 : 600)
+            if !soon {
                 DispatchQueue.main.async {
                     self.notificationNote = ("eSIM notifications could not be read", reason)
                     self.rebuildMenu()
@@ -367,9 +368,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 do {
                     try modem.removeESIMNotifications(outcome.sent.map { $0.sequenceNumber })
                 } catch ModemError.rejected(_) {
-                    // They stay pending and are sent again after the next switch.
+                    // They stay pending and are sent again the next time.
                 }
-                if !outcome.failed.isEmpty && again { self.notifyAfter = Date().addingTimeInterval(60) }
+                if !outcome.failed.isEmpty { self.notifyAfter = Date().addingTimeInterval(soon ? 60 : 600) }
             }) { _ in
                 let count = outcome.failed.count
                 self.notificationNote = count == 0 ? nil : (
