@@ -54,6 +54,9 @@ public struct ESIMFailure: Error, Equatable {
         return "\(kind) (\(code))"
     }
 
+    /// The eSIM is in a SIM toolkit session (`catBusy`).
+    var isBusy: Bool { result == 2 && (info1 == 10 || info1 == 11) && info2 == 5 }
+
     /// The causes that can follow from listing, enabling or disabling.
     var reason: String? {
         switch (result, info1, info2) {
@@ -142,20 +145,30 @@ extension Modem {
     /// Make `profile` the active one. Only `enable` is sent: the eSIM disables
     /// the profile in use as part of enabling another, and leaves both as
     /// they were when that fails (GSMA SGP.22 V3.0, 3.2.1 and 5.7.16).
-    public func enableESIMProfile(_ profile: ESIMProfile) throws {
+    ///
+    /// The eSIM answers "busy" while the profile in use has a SIM toolkit
+    /// session open with the modem, and the command may then be sent again
+    /// (3.2.1, step 6a): that is done up to `tries` times, `pause` apart.
+    public func enableESIMProfile(_ profile: ESIMProfile, tries: Int = 6, pause: TimeInterval = 2) throws {
         guard ESIMParser.isValidICCID(profile.iccid) else {
             throw ModemError.rejected("This is not an ICCID.")
         }
-        let answer = try channel.command("AT+QESIM=\"enable\",\"\(profile.iccid)\"",
-                                         timeout: Self.esimTimeout)
-        switch ESIMParser.result(of: "enable", in: answer.lines) {
-        case .success?:
-            return
-        case .failure(let failure)?:
-            throw ModemError.rejected("The profile was not enabled: \(failure.description)")
-        case nil:
-            throw ModemError.rejected("The modem did not enable the profile: "
-                + answer.lines.joined(separator: " "))
+        var left = max(1, tries)
+        while true {
+            left -= 1
+            let answer = try channel.command("AT+QESIM=\"enable\",\"\(profile.iccid)\"",
+                                             timeout: Self.esimTimeout)
+            switch ESIMParser.result(of: "enable", in: answer.lines) {
+            case .success?:
+                return
+            case .failure(let failure)? where failure.isBusy && left > 0:
+                Thread.sleep(forTimeInterval: pause)
+            case .failure(let failure)?:
+                throw ModemError.rejected("The profile was not enabled: \(failure.description)")
+            case nil:
+                throw ModemError.rejected("The modem did not enable the profile: "
+                    + answer.lines.joined(separator: " "))
+            }
         }
     }
 }

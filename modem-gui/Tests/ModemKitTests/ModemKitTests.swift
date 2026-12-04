@@ -33,6 +33,8 @@ final class FakeModem: ByteTransport {
     var isdrSession = 1
     var openSessions: Set<Int> = []
     var isdrAnswer: [UInt8] = []
+    /// How many times `enable` is answered with "busy" first.
+    var busyEnables = 0
     /// The ISD-R cannot be selected, as while the SIM restarts.
     var isdrBusy = false
     /// STORE DATA with an Le byte is answered with "wrong length".
@@ -102,6 +104,10 @@ final class FakeModem: ByteTransport {
                 return "+QESIM:\"enable\",2,10,1\r\n\r\nOK"  // ICCID not found
             }
             if profiles[index].enabled { return "+QESIM:\"enable\",2,10,2\r\n\r\nOK" }
+            if busyEnables > 0 {
+                busyEnables -= 1
+                return "+QESIM:\"enable\",2,10,5\r\n\r\nOK"
+            }
             // The eSIM notes the implicit disable and the enable (SGP.22 3.5).
             for other in profiles.indices where profiles[other].enabled {
                 addNotification(event: 0x20, iccid: profiles[other].iccid)
@@ -1180,6 +1186,24 @@ final class ESIMTests: XCTestCase {
         // A plain ERROR, without a +QESIM line.
         XCTAssertThrowsError(try Modem(channel: ATChannel(transport: FakeModem(replies: [:])))
             .enableESIMProfile(unknown))
+    }
+
+    func testEnableIsRepeatedWhileTheSIMIsBusy() throws {
+        let fake = makeFake()
+        let modem = Modem(channel: ATChannel(transport: fake))
+        fake.busyEnables = 2
+        try modem.enableESIMProfile(Self.hardwareProfiles[0], pause: 0)
+        XCTAssertEqual(fake.sent.count, 3)
+        XCTAssertEqual(try modem.esim()?.profiles.map { $0.enabled }, [true, false, false])
+        // It gives up after the number of tries, with the profiles as they were.
+        fake.busyEnables = 10
+        fake.sent = []
+        XCTAssertThrowsError(try modem.enableESIMProfile(Self.hardwareProfiles[1], tries: 3, pause: 0)) {
+            XCTAssertEqual($0 as? ModemError,
+                           .rejected("The profile was not enabled: eSIM error: the SIM is busy (10, 5)"))
+        }
+        XCTAssertEqual(fake.sent.count, 3)
+        XCTAssertEqual(fake.notifications.count, 2)
     }
 
     func testBadICCIDNeverReachesTheModem() {

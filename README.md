@@ -63,11 +63,11 @@ Hardware means one EC25-EUX on an M1 Max with macOS 27.
 | Item | Without hardware | On hardware |
 | --- | --- | --- |
 | `qmi-userspace` | 28 tests against a simulated modem | `info` and `connect` work. Not tested: speed, long sessions |
-| `modem-gui`: `ModemKit` | 89 unit tests | |
+| `modem-gui`: `ModemKit` | 90 unit tests | |
 | `modem-gui`: menu bar app | Compiles | Works, through the driver and over direct USB |
 | `modem-gui`: SMS | Unit-tested against a fake modem | Works |
 | `modem-gui`: eSIM profiles (needs an eUICC as the SIM) | Unit-tested against a fake modem, parser fuzzed | Works, through the driver and over direct USB |
-| `modem-gui`: eSIM notifications | Unit-tested against a fake modem and eSIM, parser fuzzed | Listing, sending and removing work, from the command line and by the app when it starts. Not tested: after a switch from the app's menu, sending while offline |
+| `modem-gui`: eSIM notifications | Unit-tested against a fake modem and eSIM, parser fuzzed | Listing, sending and removing work: from the command line, by the app when it starts and after a switch from its menu. Not tested: sending while offline |
 | `modem-gui`: `QuectelDebug` | Monitor and command list are unit-tested | Works |
 | `modem-gui`: installable apps | Apps and disk image build in CI | Work, signed and notarised. Not tested: a download on another Mac |
 | `quectel_at.py`, serial port | 7 tests against a fake modem | Works through the driver's ports |

@@ -233,9 +233,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func perform(_ work: @escaping (Modem) throws -> Void, then: ((Error?) -> Void)? = nil) {
         worker.async {
             var failure: Error?
+            var refused: Error?
             do {
                 if self.modem == nil { self.modem = try openModem() }
                 try work(self.modem!)
+            } catch ModemError.rejected(let reason) {
+                // The modem answered and said no: the port is fine.
+                refused = ModemError.rejected(reason)
             } catch {
                 failure = error
                 // Reopen next time: the modem may have been replugged or rebooted.
@@ -244,6 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.esimLoaded = false
             }
             DispatchQueue.main.async {
+                if refused != nil { self.switchPending = false }
                 if let failure {
                     self.status = nil
                     self.esim = nil
@@ -256,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
                 self.rebuildMenu()
-                then?(failure)
+                then?(failure ?? refused)
             }
         }
     }
