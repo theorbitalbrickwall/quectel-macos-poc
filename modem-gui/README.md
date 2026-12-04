@@ -87,8 +87,8 @@ data connection drops until the modem has registered with the new profile.
 
 - Switching sends one command, to enable the chosen profile. The eUICC
   disables the profile in use itself, and keeps it when the switch fails.
-- An eSIM can answer "busy" while the profile in use talks to the modem.
-  The switch is then tried again for about ten seconds before it is given up.
+  When the eUICC answers "busy", the switch is tried again for about ten
+  seconds.
 - This uses the modem's own `AT+QESIM` commands. Without an eUICC, or with a
   firmware that lacks the command, the submenu is not shown.
 - Profile names come from the operator and are not trusted: they are cleaned
@@ -96,21 +96,25 @@ data connection drops until the modem has registered with the new profile.
 - The eSIM is read when the app finds the modem, when the SIM state changes
   and on **Refresh now**, not at every poll.
 - Profiles cannot be downloaded, renamed or deleted here.
-- An eSIM stores a notification for the profile's operator at each switch.
-  The modem does not send these, so the app does: about when the SIM is
-  ready again, it reads them from the eSIM, sends each over HTTPS from the
-  Mac to the server named in the profile (SM-DP+), and removes the ones the
-  server confirmed. It also does this when it starts, so notifications left
-  from earlier switches go out too. What could not be sent, for example
-  because the Mac is offline, stays on the eSIM, is shown at the bottom of
-  the submenu, and is tried again: after a minute at first, then every ten
-  minutes.
-- A notification contains the EID and the ICCID of the profile. The server
-  must have a certificate that macOS trusts or one under a GSMA eSIM root.
 
 After a switch the modem reads the new profile by itself within a few
 seconds, without a restart. Until then the menu shows "SIM: switching
 profile…".
+
+#### Notifications
+
+An eUICC stores a notification for the profile's operator at each switch,
+and the modem does not send them. The app does, after a switch and when it
+starts:
+
+- Each notification goes over HTTPS from the Mac to the server named in the
+  profile (SM-DP+), and is removed from the eUICC once the server confirms.
+- It contains the EID and the ICCID of the profile.
+- The server's certificate must be one macOS trusts or one under a GSMA eSIM
+  root.
+- What could not be sent, for example while the Mac is offline, stays on the
+  eUICC, is shown at the bottom of the submenu, and is tried again: after a
+  minute at first, then every ten minutes.
 
 ### Run
 
