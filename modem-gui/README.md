@@ -87,6 +87,8 @@ data connection drops until the modem has registered with the new profile.
 
 - Switching sends one command, to enable the chosen profile. The eUICC
   disables the profile in use itself, and keeps it when the switch fails.
+  When the eUICC answers "busy", the switch is tried again for about ten
+  seconds.
 - This uses the modem's own `AT+QESIM` commands. Without an eUICC, or with a
   firmware that lacks the command, the submenu is not shown.
 - Profile names come from the operator and are not trusted: they are cleaned
@@ -98,6 +100,21 @@ data connection drops until the modem has registered with the new profile.
 After a switch the modem reads the new profile by itself within a few
 seconds, without a restart. Until then the menu shows "SIM: switching
 profile…".
+
+#### Notifications
+
+An eUICC stores a notification for the profile's operator at each switch,
+and the modem does not send them. The app does, after a switch and when it
+starts:
+
+- Each notification goes over HTTPS from the Mac to the server named in the
+  profile (SM-DP+), and is removed from the eUICC once the server confirms.
+- It contains the EID and the ICCID of the profile.
+- The server's certificate must be one macOS trusts or one under a GSMA eSIM
+  root.
+- What could not be sent, for example while the Mac is offline, stays on the
+  eUICC, is shown at the bottom of the submenu, and is tried again: after a
+  minute at first, then every ten minutes.
 
 ### Run
 
@@ -135,6 +152,24 @@ Switch to the profile with this ICCID, without a confirmation:
 
 ```bash
 swift run -c release QuectelMenu --esim-enable 8932042000000199885F
+```
+
+The notifications waiting on the eSIM:
+
+```bash
+swift run -c release QuectelMenu --esim-notifications
+```
+
+Send them to their servers and remove the confirmed ones:
+
+```bash
+swift run -c release QuectelMenu --esim-notifications-send
+```
+
+Remove them without sending:
+
+```bash
+swift run -c release QuectelMenu --esim-notifications-remove
 ```
 
 ## Debug window
@@ -201,7 +236,8 @@ swift test
 ## Files
 
 - `Sources/ModemKit`: AT parsing, AT channel, status model, SMS (`SMS.swift`),
-  eSIM profiles (`ESIM.swift`), serial and USB transports, the port monitor
+  eSIM profiles (`ESIM.swift`) and notifications
+  (`ESIMNotifications.swift`, `ESIMRoots.swift`), serial and USB transports, the port monitor
   and the command list of the debug window.
 - `Sources/QuectelMenu`: the menu bar app; `Messages.swift` is the SMS window.
 - `Sources/QuectelDebug/main.swift`: the debug window.

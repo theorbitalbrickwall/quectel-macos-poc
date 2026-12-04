@@ -36,11 +36,12 @@ jobs:
             test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app.app/Contents/Info.plist")" = MacOSX
           done
           # Right after the image is made, attach can fail with
-          # "Resource temporarily unavailable"; give it a few tries.
-          for try in 1 2 3 4 5; do
+          # "Resource temporarily unavailable", sometimes for longer than 15
+          # seconds; give it up to a minute and a half.
+          for try in 1 2 3 4 5 6 7 8 9; do
             hdiutil attach -nobrowse -readonly -mountpoint mnt QuectelApps.dmg && break
-            [ "$try" -lt 5 ] || exit 1
-            sleep 3
+            [ "$try" -lt 9 ] || exit 1
+            sleep $((try * 3))
           done
           ls -l mnt
           codesign --verify --strict mnt/QuectelMenu.app mnt/QuectelDebug.app
