@@ -76,8 +76,6 @@ Encode the exported certificate for the first secret:
 base64 -i DeveloperID.p12 | pbcopy
 ```
 
-This workflow has not made a release yet.
-
 ## Menu bar app
 
 Shows: technology and signal bars in the menu bar; operator, band, RSRP / RSRQ
