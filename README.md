@@ -69,7 +69,7 @@ Hardware means one EC25-EUX on an M1 Max with macOS 27.
 | `modem-gui`: eSIM profiles and notifications (needs an eUICC as the SIM) | Unit-tested against a fake modem and eSIM, parsers fuzzed | Work. Not tested: sending notifications while offline |
 | `modem-gui`: `QuectelDebug` | Monitor and command list are unit-tested | Works |
 | `modem-gui`: installable apps | Apps and disk image build in CI | Work, signed and notarised |
-| `modem-gui`: releases from CI | A tag builds, signs, notarises and publishes the disk image | The released disk image downloads, and both apps install and open, also on a fresh macOS virtual machine |
+| `modem-gui`: releases from CI | A tag builds, signs, notarises and publishes the disk image | The released disk image downloads, and both apps install and open |
 | `quectel_at.py`, serial port | 7 tests against a fake modem | Works through the driver's ports |
 | `quectel_at.py`, raw USB | | Works without root. Cannot be used while the driver is installed |
 | `serial-driver`: driver and installer | Compiles; logic fuzzed against a fake DriverKit | Ports 1 to 3 work and come back after a modem reboot. Not tested: PPP, unplugging while open |
